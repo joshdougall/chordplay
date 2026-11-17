@@ -82,3 +82,5 @@ Docker image built by `.github/workflows/build.yml` (test → build → release)
 ## Project state
 
 `STATE.md` tracks current status, shipped versions, external-provider health, and known gaps. Read it before starting work — it's the handoff between sessions. The spec lives at `docs/superpowers/specs/2026-04-16-chordplay-design.md`.
+
+@AGENTS.md
