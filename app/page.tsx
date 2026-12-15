@@ -17,6 +17,7 @@ import { useSheetMap } from "@/hooks/useSheetMap";
 import { useCurrentLine } from "@/hooks/useCurrentLine";
 import { OverflowMenu } from "@/components/OverflowMenu";
 import { ShortcutsHelp } from "@/components/ShortcutsHelp";
+import { MusicStand } from "@/components/MusicStand";
 import type { LibraryEntry } from "@/lib/library/index";
 import { DEFAULT_PREFS, type Prefs } from "@/lib/prefs/defaults";
 import { clientLog } from "@/lib/client-logger";
@@ -63,6 +64,8 @@ export default function HomePage() {
   const [chordContent, setChordContent] = useState<string | null>(null);
   // Bump to force a refetch of the library match (e.g., after saving a new sheet from QuickAddForm)
   const [matchRefetch, setMatchRefetch] = useState(0);
+  // Dismissed per song. A new track brings the stand back.
+  const [standOff, setStandOff] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -111,6 +114,7 @@ export default function HomePage() {
   } : null);
 
   const trackId = effectiveTrack?.trackId;
+  useEffect(() => { setStandOff(false); }, [np.data?.trackId]);
   useEffect(() => {
     // Reset dismissed state when track changes
     setDismissedTrackId(prev => {
@@ -432,19 +436,25 @@ export default function HomePage() {
     }
   }
 
+  // Live playback only. Last-played is not the room, so it does not cover the screen.
+  const standOn = Boolean(np.data?.trackId) && !standOff && !editing && !showShortcuts && !showLibraryPicker;
+
   useKeyboardShortcuts({
-    " ": () => playbackAction("toggle"),
-    "k": () => playbackAction("toggle"),
-    "j": () => playbackAction("previous"),
-    "ArrowLeft": () => playbackAction("previous"),
-    "l": () => playbackAction("next"),
-    "ArrowRight": () => playbackAction("next"),
-    "t": () => setTranspose(transposeOffset + 1),
-    "Shift+T": () => setTranspose(transposeOffset - 1),
-    "0": () => setTranspose(0),
-    "a": () => toggleAutoScroll(),
-    "e": () => { if (effectiveMatch) setEditing(e => !e); },
-    "?": () => setShowShortcuts(s => !s),
+    // Stand follows the room: transport keys would pause whoever is playing.
+    ...(standOn ? { Escape: () => setStandOff(true) } : {
+      " ": () => playbackAction("toggle"),
+      "k": () => playbackAction("toggle"),
+      "j": () => playbackAction("previous"),
+      "ArrowLeft": () => playbackAction("previous"),
+      "l": () => playbackAction("next"),
+      "ArrowRight": () => playbackAction("next"),
+      "t": () => setTranspose(transposeOffset + 1),
+      "Shift+T": () => setTranspose(transposeOffset - 1),
+      "0": () => setTranspose(0),
+      "a": () => toggleAutoScroll(),
+      "e": () => { if (effectiveMatch) setEditing(e => !e); },
+      "?": () => setShowShortcuts(s => !s),
+    }),
   },
   // Off while a modal or the editor owns the keyboard.
   !showShortcuts && !showLibraryPicker && !editing);
@@ -462,7 +472,7 @@ export default function HomePage() {
 
   const { map: sheetMap, cues: chordCues } = useSheetMap({
     // Any consumer being active is reason enough to keep the map current.
-    enabled: ((prefs?.autoScroll ?? false) || (prefs?.chordStrip ?? false)) && !editing,
+    enabled: ((prefs?.autoScroll ?? false) || (prefs?.chordStrip ?? false) || standOn) && !editing,
     containerRef: scrollRef,
     // `splitView` and the content-loaded flag are part of the key because both
     // change which element is the sheet. Without them, toggling split view swaps
@@ -493,7 +503,8 @@ export default function HomePage() {
   const versions = matchResp?.allMatches;
 
   return (
-    <div className="flex flex-col h-full">
+    <>
+    <div className="flex flex-col h-full" inert={standOn}>
       <NowPlayingHeader data={np.data ?? (lastPlayed ? {
         trackId: lastPlayed.trackId,
         title: lastPlayed.title,
@@ -510,6 +521,15 @@ export default function HomePage() {
         </div>
       )}
       <div className="p-2 flex items-center gap-3 text-sm flex-wrap" style={{ borderBottom: "1px solid var(--border)" }}>
+        {np.data && standOff && (
+          <button
+            onClick={() => setStandOff(false)}
+            className="px-2 py-1 rounded"
+            style={{ ...btnStyle, color: "var(--accent)" }}
+          >
+            Stand
+          </button>
+        )}
         {/* Primary: auto-scroll (always inline) */}
         <label className="flex items-center gap-2" style={{ color: "var(--ink-muted)" }}>
           <input type="checkbox" checked={prefs?.autoScroll ?? false} onChange={toggleAutoScroll} />
@@ -782,6 +802,20 @@ export default function HomePage() {
       )}
       {showShortcuts && <ShortcutsHelp onClose={() => setShowShortcuts(false)} />}
     </div>
+    {standOn && np.data && (
+      <MusicStand
+        title={np.data.title}
+        artist={np.data.artists.join(", ")}
+        clock={clock}
+        durationMs={np.data.durationMs}
+        isPlaying={np.data.isPlaying}
+        cues={chordCues}
+        map={sheetMap}
+        sheet={!matchResp ? "loading" : effectiveMatch && content !== null ? "ready" : effectiveMatch ? "loading" : "missing"}
+        onTools={() => setStandOff(true)}
+      />
+    )}
+    </>
   );
 }
 
