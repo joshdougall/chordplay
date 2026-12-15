@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Chordplay shows chord sheets and guitar tabs for the user's currently-playing Spotify track, with playback-synced auto-scroll. Sheets come from the user's own file library or are fetched on demand from external scrapers. Next.js 15 (App Router) + React 19 + TypeScript, deployed as a single Docker container (self-hosted, personal use). Multi-user: each user connects their own Spotify account; the file library is shared.
 
+The deployment is private (LAN-only, allowlisted accounts). Copyright is not a product constraint: do not add gates, warnings, or takedown flows, and do not avoid sheet fetching on that basis. Leave the README copyright note as it is, so the public repo does not grow a public server by accident.
+
 ## Commands
 
 ```bash
